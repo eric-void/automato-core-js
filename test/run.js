@@ -857,6 +857,17 @@ for (let module of ['system', 'mqtt'])
     same(compareApi(module, pyFunctions(fs.readFileSync(pyPath, 'utf8')), jsFunctions(fs.readFileSync(jsPath, 'utf8'))), []);
   });
 
+test('version: MAJOR.MINOR is the same of the python core', () => {
+  assert.ok(/^\d+\.\d+\.\d+$/.test(AUTOMATO_CORE_VERSION), AUTOMATO_CORE_VERSION);
+  same(automato_core_api_level('1.2.3'), '1.2');
+  same(automato_core_api_level('1'), null);
+  let pyPath = path.join(__dirname, '..', '..', 'automato-core-py', 'src', 'automato', 'core', 'version.py');
+  assert.ok(fs.existsSync(pyPath), 'automato-core-py must be a sibling of automato-core-js');
+  let m = fs.readFileSync(pyPath, 'utf8').match(/^VERSION\s*=\s*'([^']+)'/m);
+  assert.ok(m, 'VERSION not found in version.py');
+  same(automato_core_api_level(m[1]), automato_core_api_level());
+});
+
 //
 // Runner
 //

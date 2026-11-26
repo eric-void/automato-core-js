@@ -5,6 +5,7 @@ JavaScript counterpart of the shared Automato core. Read `../AGENTS.md` and `../
 ## Layout
 
 - `src/automato/core/system.js`: `AutomatoSystem`, entry metadata/lifecycle, topic/event/action semantics.
+- `version.js`: core version; `MAJOR.MINOR` must match `../automato-core-py/src/automato/core/version.py` (checked by `test/run.js`). Bump `PATCH` in every change of `src/` (it's part of the client cache-busting key), see the rule in `../AGENTS.md`.
 - `mqtt.js`, `scripting_js.js`, `notifications.js`, `utils.js`: browser/runtime support modules.
 - `test/run.js` (with `test/harness.js`): unit tests, run with `node test/run.js` (no dependencies and no broker: an in-memory mqtt client replaces mqtt.js). They also check that functions and parameters are the same of the Python core.
 - `test/parity/run.js`: runs `test/parity/scenario.json` on both cores with the same positional calls and compares the results. Python runs in the `automato-node:local` docker image, using the sources of the sibling checkout.

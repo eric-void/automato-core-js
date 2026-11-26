@@ -8,7 +8,7 @@ const vm = require('vm');
 const EventEmitter = require('events');
 
 const CORE_PATH = path.join(__dirname, '..', 'src', 'automato', 'core');
-const CORE_SCRIPTS = ['utils.js', 'mqtt.js', 'notifications.js', 'scripting_js.js', 'system.js'];
+const CORE_SCRIPTS = ['version.js', 'utils.js', 'mqtt.js', 'notifications.js', 'scripting_js.js', 'system.js'];
 
 class FakeMqttClient extends EventEmitter {
   constructor(url, options) {

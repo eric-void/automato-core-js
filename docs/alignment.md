@@ -11,6 +11,10 @@ The Python core ([automato-core-py](https://github.com/eric-void/automato-core-p
 - **A fix in one core is checked in the other**: the same bug is often in both.
 - Differences are allowed only when the platform requires them, and they are listed (below).
 
+## Versions
+
+`src/automato/core/version.js` (`AUTOMATO_CORE_VERSION`) and `automato/core/version.py` (`VERSION`) are `MAJOR.MINOR.PATCH`. `MAJOR.MINOR` is the same in both cores and says that they do the same things: change it in both when the shared calls or the wire behavior change (`MAJOR` for incompatible changes). `PATCH` is per core: fixes and internal changes of that implementation only. The tests of both cores check that `MAJOR.MINOR` is the same. Nodes publish the version of their core, and a client shows it next to its own (see the `nodes` of `automato/metadata` in [MQTT protocol](https://github.com/eric-void/automato-core-py/blob/master/docs/mqtt-protocol.md#versions)).
+
 ## How it is checked
 
 `node test/run.js` includes a test that reads the Python sources of the sibling checkout and compares, for `system` and `mqtt`, the list of functions and their parameter names. The lists of accepted differences are at the end of [test/run.js](../test/run.js):

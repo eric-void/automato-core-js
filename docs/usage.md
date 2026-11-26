@@ -11,7 +11,7 @@ The files in `src/automato/core` are classic scripts: each one defines globals (
 | [MQTT.js](https://github.com/mqttjs/MQTT.js) | `mqtt` | The broker connection |
 | [pako](https://github.com/nodeca/pako) | `pako` | zlib, for compressed metadata (`pako_inflate` is enough for a client) |
 
-The order of the core scripts does not matter, since they only define functions; they must all be loaded before `new AutomatoSystem()`.
+The order of the core scripts does not matter, since they only define functions; they must all be loaded before `new AutomatoSystem()`. `version.js` is optional: it defines `AUTOMATO_CORE_VERSION` and `automato_core_api_level()` (see [Versions](alignment.md#versions)).
 
 Expressions in definitions are run with `eval` and `new Function`: a page with a Content Security Policy must allow `'unsafe-eval'`.
 
