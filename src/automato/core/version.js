@@ -6,7 +6,7 @@
  *
  * It's a separate script, loaded by the client before the others: its version is part of the query string of the core scripts (cache busting).
  */
-var AUTOMATO_CORE_VERSION = '1.0.0';
+var AUTOMATO_CORE_VERSION = '1.0.1';
 
 /**
  * The shared part of a version, "MAJOR.MINOR" (null if the version is not valid)

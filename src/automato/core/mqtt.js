@@ -251,8 +251,9 @@ AutomatoMqtt = function(system) {
         else if (d['type'] == 'subscribe') {
           try {
             let decoded = this.context._decodePayload(d['payload']);
-            // TODO getLogger(settings["message-logger"]).
-            console[slow ? 'warn' : 'debug']('received message{retained} {topic} = {payload}{delay}'.format({topic: d['topic'], payload: d['payload'], retained: d['retain'] ? ' (retained)' : '', delay: delay > 0 ? ' (' + delay + 'ms)' : ''}));
+            // Python logs all the messages with settings["message-logger"]: here there are no loggers, and the console would be flooded
+            if (slow)
+              console.warn('received message{retained} {topic} = {payload}{delay}'.format({topic: d['topic'], payload: d['payload'], retained: d['retain'] ? ' (retained)' : '', delay: delay > 0 ? ' (' + delay + 'ms)' : ''}));
             
             if ("cache" in this.context.settings && this.context.settings['cache'])
               this.context.cache[d['topic']] = decoded;
@@ -310,10 +311,8 @@ AutomatoMqtt = function(system) {
   this._onMessage = function(topic, payload, packet) {
     if (this.settings['topic_filter_ignore'])
       for (let f of this.settings['topic_filter_ignore'])
-        if (this.topicMatches(topic, f).length) {
-          console.debug('ignored message{retained} {topic} = {payload}'.format({topic: topic, payload: payload, retained: packet.retain ? ' (retained)' : ''}));
+        if (this.topicMatches(topic, f).length)
           return;
-        }
 
     this._mqtt_communication_push({'type': 'subscribe', 'topic': topic, 'payload': payload.toString(), 'retain': packet.retain, 'qos': packet.qos, 'timems': system.timems()});
     if (this.connected < 3) {
