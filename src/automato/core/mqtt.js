@@ -36,6 +36,7 @@ AutomatoMqtt = function(system) {
       'broker_protocol': 'mqtt',
       'broker_host': '127.0.0.1',
       'broker_port': 1883,
+      'broker_path': '', // websockets only: path of the url, for a broker behind a reverse proxy (for example '/mqtt')
       'broker_user': '',
       'broker_pass': '',
       'publish_before_connection_policy': 'connect', // connect, queue, error
@@ -77,14 +78,18 @@ AutomatoMqtt = function(system) {
     let client_id = this.settings['client_id'];
     if (this.settings['client_id_random_postfix'])
       client_id = client_id + '-' + Math.random().toString(36).substring(2, 7);
-    console.debug('connecting to mqtt broker {proto}://{host}:{port}, with client_id: {client_id} ...'.format({proto: this.settings['broker_protocol'], host: this.settings['broker_host'], port: this.settings['broker_port'], client_id: client_id}));
+    let path = this.settings['broker_path'] ? String(this.settings['broker_path']) : '';
+    if (path && path[0] != '/')
+      path = '/' + path;
+    let url = this.settings['broker_protocol'] + '://' + this.settings['broker_host'] + ':' + this.settings['broker_port'] + path;
+    console.debug('connecting to mqtt broker {url}, with client_id: {client_id} ...'.format({url: url, client_id: client_id}));
     let options = {clientId: client_id, connectTimeout: 10 * 1000, clean: true};
     // Empty credentials must not be sent: a broker with anonymous access closes the connection
     if (this.settings['broker_user'])
       options.username = this.settings['broker_user'];
     if (this.settings['broker_pass'])
       options.password = this.settings['broker_pass'];
-    this.client = mqtt.connect(this.settings['broker_protocol'] + '://' + this.settings['broker_host'] + ':' + this.settings['broker_port'], options);
+    this.client = mqtt.connect(url, options);
     this._skipEmptyWrites(this.client);
     this.client.on('connect', this._onConnect.bind(this));
     // mqtt.js handles automatic reconnection. 'close' is emitted at every lost connection (the 'disconnect' event is only for a DISCONNECT packet sent by the broker)

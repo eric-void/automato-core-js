@@ -28,12 +28,13 @@ A browser can reach the broker only through websockets: the broker needs a webso
 | `listen_all_events` | `true`, so every event is computed: a client wants to show everything, and the cost stays in the browser |
 | `mqtt` | Connection settings |
 
-MQTT settings are the Python ones, plus `broker_protocol`:
+MQTT settings are the Python ones, plus `broker_protocol` and `broker_path`:
 
 | Key | Default | Description |
 |---|---|---|
 | `broker_protocol` | `mqtt` | `ws` or `wss` in a browser |
 | `broker_host`, `broker_port` | `127.0.0.1`, `1883` | |
+| `broker_path` | empty | Websockets only: path of the url, for a broker behind a reverse proxy (`/mqtt` gives `wss://host:port/mqtt`) |
 | `broker_user`, `broker_pass` | empty | Not sent when empty (brokers with anonymous access refuse empty credentials) |
 | `client_id`, `client_id_random_postfix` | `automato-node`, `true` | |
 

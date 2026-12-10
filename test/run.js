@@ -571,6 +571,12 @@ test('credentials are sent only if configured', () => {
   assert.strictEqual(auth.client.options.password, 'p');
 });
 
+test('broker_path is added to the url, with a leading slash', () => {
+  assert.strictEqual(bootSystem({}, { 'mqtt': { 'broker_protocol': 'wss', 'broker_host': 'h', 'broker_port': 443 } }).client.url, 'wss://h:443');
+  assert.strictEqual(bootSystem({}, { 'mqtt': { 'broker_protocol': 'wss', 'broker_host': 'h', 'broker_port': 443, 'broker_path': '/mqtt' } }).client.url, 'wss://h:443/mqtt');
+  assert.strictEqual(bootSystem({}, { 'mqtt': { 'broker_protocol': 'wss', 'broker_host': 'h', 'broker_port': 443, 'broker_path': 'mqtt' } }).client.url, 'wss://h:443/mqtt');
+});
+
 test('empty writes are not sent to the stream, even after the stream is rebuilt', () => {
   let context = createContext();
   let writes = [];
