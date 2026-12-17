@@ -27,6 +27,9 @@ AutomatoSystem = function(caller_context) {
       'notify_if': true,
       "events": true,
       "topic_match_priority": true,
+      // How often the topic is published: clients show the entry as old after a while (widgets "stale_after")
+      'run_interval': true,
+      'check_interval': true,
     },
     'subscribe': {
       'description': true,

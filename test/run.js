@@ -402,6 +402,13 @@ test('a reloaded entry keeps the received events: its init event only adds missi
   same(system.entry_event_get('meter@lab', 'humidity'), { 'value': 55 });
 });
 
+test('exported definitions have the intervals of the published topics (clients show an entry as old after them)', () => {
+  let { system } = bootSystem({ 'timed@lab': { 'type': 'device', 'publish': { 'timed/state': { 'type': 'object', 'run_interval': '12h', 'check_interval': 60, 'handler': 'x' } } } });
+  let d = system.entries_definition_exportable()['timed@lab']['publish']['timed/state'];
+  same([d['run_interval'], d['check_interval']], ['12h', 60]);
+  assert.strictEqual('handler' in d, false);
+});
+
 test('keys_index has the same format of python: imported and received events are the same event', () => {
   let { system, receive } = bootSystem(SENSOR);
   assert.strictEqual(system.entry_event_keys_index({ 'port': '1', 'a': 2 }), '{"a": 2, "port": "1"}');
