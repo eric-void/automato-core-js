@@ -2197,7 +2197,7 @@ AutomatoSystem = function(caller_context) {
   
   this.events_import = function(data, import_mode = 0, invoke_mode = 2) {
     /*
-     * @param import_mode = -1 only import events not present, or with time = -1, and set the time as -time [used to import stored events]
+     * @param import_mode = -1 only import events not present, or with time = -1 (replaced also by events already stored, time < -1), and set the time as -time [used to import stored events]
      * @param import_mode = 0 only import events not present, or with time <= 0
      * @param import_mode = 1 ... also events with time >= than the one in memory
      * @param import_mode = 2 ... also all events with time > 0
@@ -2218,7 +2218,7 @@ AutomatoSystem = function(caller_context) {
           if (!(entry_id in this.events_published[eventname]))
             this.events_published[eventname][entry_id] = {};
           let prevdata = keys_index in this.events_published[eventname][entry_id] ? this.events_published[eventname][entry_id][keys_index] : null;
-          let go = import_mode == 3 || !prevdata || (prevdata['time'] == -1 && eventdata['time'] > 0);
+          let go = import_mode == 3 || !prevdata || (prevdata['time'] == -1 && (eventdata['time'] > 0 || (import_mode == -1 && eventdata['time'] < -1)));
           if (!go && import_mode == 0)
             go = prevdata['time'] <= 0 && eventdata['time'] > 0
           if (!go && import_mode == 1)

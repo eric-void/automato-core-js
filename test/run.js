@@ -374,6 +374,18 @@ test('events are kept per key, and events_export/events_import round trip', () =
   assert.ok(b.system.event_get_time("sensor@lab.temperature(params['port'] == '2')") < 0);
 });
 
+test('stored events replace the init event, also if already stored (time < -1)', () => {
+  let { system } = bootSystem({ 'meter@lab': { 'type': 'device', 'publish': { 'home/meter': { 'type': 'object', 'events': { 'temperature': "js:({ value: payload['t'] })", 'temperature:init': { 'value:unit': 'C' }, 'humidity': "js:({ value: payload['h'] })" } } } } });
+  assert.strictEqual(system.entry_event_get_time('meter@lab', 'temperature'), -1);
+  system.events_import({ 'meter@lab': {
+    'temperature': { '{}': { 'name': 'temperature', 'time': -100, 'params': { 'value': 20 }, 'changed_params': {}, 'keys': {} } },
+    'humidity': { '{}': { 'name': 'humidity', 'time': -100, 'params': { 'value': 60 }, 'changed_params': {}, 'keys': {} } },
+  } }, -1);
+  assert.strictEqual(system.event_get('meter@lab.temperature')['value'], 20);
+  assert.strictEqual(system.entry_event_get_time('meter@lab', 'temperature'), -100);
+  assert.strictEqual(system.event_get('meter@lab.humidity')['value'], 60);
+});
+
 test('keys_index has the same format of python: imported and received events are the same event', () => {
   let { system, receive } = bootSystem(SENSOR);
   assert.strictEqual(system.entry_event_keys_index({ 'port': '1', 'a': 2 }), '{"a": 2, "port": "1"}');
