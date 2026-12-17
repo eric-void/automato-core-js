@@ -1538,6 +1538,15 @@ AutomatoSystem = function(caller_context) {
       console.warn("Generated an event not declared by the entry, added now to the declaration. Entry: {entry}, event: {eventname}".format({entry: entry.id, eventname: eventname}));
     }
     
+    // An init event (an entry installed again, for example by new metadata) doesn't replace received data: it only adds its missing params
+    if (time == -1 && eventname in this.events_published && entry.id in this.events_published[eventname] && keys_index in this.events_published[eventname][entry.id] && this.events_published[eventname][entry.id][keys_index]['time'] != -1) {
+      let prev = this.events_published[eventname][entry.id][keys_index];
+      for (let k in data['params'])
+        if (!(k in prev['params']))
+          prev['params'][k] = data['params'][k];
+      return prev;
+    }
+
     // Extract changed params (from previous event detected)
     if (eventname in this.events_published && entry.id in this.events_published[eventname] && keys_index in this.events_published[eventname][entry.id]) {
       for (let k in data['params'])

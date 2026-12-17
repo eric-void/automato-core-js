@@ -386,6 +386,22 @@ test('stored events replace the init event, also if already stored (time < -1)',
   assert.strictEqual(system.event_get('meter@lab.humidity')['value'], 60);
 });
 
+test('a reloaded entry keeps the received events: its init event only adds missing params', () => {
+  let METER = { 'meter@lab': { 'type': 'device', 'publish': { 'home/meter': { 'type': 'object', 'events': { 'temperature': "js:({ value: payload['t'] })", 'temperature:init': { 'value:unit': 'C' }, 'humidity': "js:({ value: payload['h'] })" } } } } };
+  let { system, receive } = bootSystem(METER);
+  receive('home/meter', '{"t": 21, "h": 55}');
+  let t = system.entry_event_get_time('meter@lab', 'temperature');
+  assert.ok(t > 0);
+  let changed = JSON.parse(JSON.stringify(METER));
+  changed['meter@lab']['caption'] = 'Changed';
+  changed['meter@lab']['publish']['home/meter']['events']['temperature:init'] = { 'value:unit': 'C', 'value:precision': 1 };
+  system.entry_load(changed, false, false, false);
+  assert.strictEqual(system.entry_get('meter@lab').caption, 'Changed');
+  same(system.entry_event_get('meter@lab', 'temperature'), { 'value': 21, 'value:unit': 'C', 'value:precision': 1 });
+  assert.strictEqual(system.entry_event_get_time('meter@lab', 'temperature'), t);
+  same(system.entry_event_get('meter@lab', 'humidity'), { 'value': 55 });
+});
+
 test('keys_index has the same format of python: imported and received events are the same event', () => {
   let { system, receive } = bootSystem(SENSOR);
   assert.strictEqual(system.entry_event_keys_index({ 'port': '1', 'a': 2 }), '{"a": 2, "port": "1"}');
