@@ -45,6 +45,10 @@ function runJs(scenario) {
       results.push(system.entry_get(step['entry_exists']) !== null);
       continue;
     }
+    if ('notifications' in step) {
+      results.push(step['payloads'].map(p => { let pm = new system.Message(system, step['notifications'], p).firstPublishedMessage(); return [pm.notificationString(), pm.notificationLevelString()]; }));
+      continue;
+    }
     let ret;
     if ('entry_call' in step)
       ret = system[step['entry_call']](system.entry_get(step['entry']), ...step['args']);

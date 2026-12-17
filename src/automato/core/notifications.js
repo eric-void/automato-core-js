@@ -63,8 +63,11 @@ function AutomatoNotifications(system, scripting_js) {
             set_notifications_topic_next_level = ldef['notify_if'][expr]['notify_next_level'];
         }
       }
+    // A "notify_level" set by a matching notify_if wins over the "notify_change_level" of the definition (the more specific rule wins):
+    // in that case notify_change_level / notify_change_duration are used only if the notify_if sets them too
+    let skip = 'notify_level' in defaults && !('notify_change_level' in defaults) ? ['notify_change_level', 'notify_change_duration'] : [];
     for (let k of ['notify', 'notify_level', 'notify_handler', 'notify_change_level', 'notify_change_duration', 'payload'])
-      if (k in ldef && !(k in defaults))
+      if (k in ldef && !(k in defaults) && !skip.includes(k))
         defaults[k] = ldef[k];
     
     let string = null;

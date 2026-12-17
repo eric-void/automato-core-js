@@ -51,6 +51,10 @@ def run(scenario):
     if 'entry_exists' in step:
       results.append(system.entry_get(step['entry_exists']) is not None)
       continue
+    if 'notifications' in step:
+      pms = [system.Message(step['notifications'], p).firstPublishedMessage() for p in step['payloads']]
+      results.append([[pm.notificationString(), pm.notificationLevelString()] for pm in pms])
+      continue
     if 'entry_call' in step:
       ret = getattr(system, step['entry_call'])(system.entry_get(step['entry']), *step['args'])
     elif 'entry_method' in step:

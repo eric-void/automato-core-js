@@ -57,6 +57,20 @@
         }
       }
     },
+    "alarm@lab": {
+      "notify_change_level": "info",
+      "publish": {
+        "alarm/status": {
+          "type": "object",
+          "notify": "State: {payload[state]}",
+          "notify_level": "debug",
+          "notify_if": {
+            "js:payload['state'] == 'fired'": { "notify_level": "critical" },
+            "js:payload['state'] == 'pre_fire'": { "notify_next_level": "warn" }
+          }
+        }
+      }
+    },
     "catchall@lab": {
       "subscribe": { "#": { "handler": "on_all" } }
     },
@@ -160,6 +174,7 @@
     { "message": "inv/data", "payload": "{\"current\": 1.5, \"power_ac\": 300, \"power_dc\": 310, \"status\": 4}" },
     { "call": "event_get", "args": ["inverter@lab.energy(js:params['port'] == 'ac')"] },
     { "call": "event_get", "args": ["inverter@lab.energy(js:params['port'] == 'dc')"] },
-    { "call": "event_get", "args": ["inverter@lab.stats"] }
+    { "call": "event_get", "args": ["inverter@lab.stats"] },
+    { "notifications": "alarm/status", "payloads": [{"state": "armed"}, {"state": "armed"}, {"state": "pre_fire"}, {"state": "fired"}, {"state": "fired"}, {"state": "disarmed"}] }
   ]
 }

@@ -549,6 +549,27 @@ test('notifications are built from message definition', () => {
   assert.strictEqual(pm.notificationLevelString(), 'info');
 });
 
+test('notifications: the level of a matching notify_if wins over the notify_change_level of the definition', () => {
+  let { system } = bootSystem({
+    'alarm@test': {
+      'notify_change_level': 'info', // Entry level, copied to every topic rule
+      'publish': {
+        'alarm/status': { 'type': 'object', 'notify': 'State: {payload[state]}', 'notify_level': 'debug',
+          'notify_if': { "js:payload['state'] == 'fired'": { 'notify_level': 'critical' } } },
+        'alarm/both': { 'type': 'object', 'notify': 'State: {payload[state]}', 'notify_level': 'debug', 'notify_change_level': 'info',
+          'notify_if': { "js:payload['state'] == 'fired'": { 'notify_level': 'warn', 'notify_change_level': 'critical' } } },
+        'alarm/next': { 'type': 'object', 'notify': 'State: {payload[state]}', 'notify_level': 'debug', 'notify_change_level': 'info',
+          'notify_if': { "js:payload['state'] == 'fired'": { 'notify_next_level': 'warn' } } },
+      },
+    },
+  });
+  let levels = (topic, states) => states.map(s => new system.Message(system, topic, { 'state': s }).publishedMessages()[0].notificationLevelString());
+  same(levels('alarm/status', ['armed', 'armed', 'disarmed', 'fired', 'fired', 'disarmed']), ['debug', 'debug', 'info', 'critical', 'critical', 'info']);
+  same(levels('alarm/both', ['armed', 'fired', 'fired', 'disarmed']), ['debug', 'critical', 'warn', 'info']);
+  // notify_if without notify_level: the change level of the definition is used, then the next message has the "next" level
+  same(levels('alarm/next', ['armed', 'fired', 'fired', 'armed', 'armed']), ['debug', 'info', 'warn', 'warn', 'debug']);
+});
+
 test('notifications ignore a "notify" that is not a string, and parse list contexts', () => {
   let { system } = bootSystem({
     'no@lab': { 'publish': { 'n/o': { 'type': 'object', 'notify': true } } },
