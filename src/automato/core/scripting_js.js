@@ -63,7 +63,7 @@ function AutomatoScriptingJs(system, caller_context) {
       if (code.startsWith('js:'))
         code = code.slice(3).trim();
       else if (code.startsWith('jsf:'))
-        code = '(function() {' + code.slice(4).trim() + '})();';
+        code = '(function() {' + code.slice(4).trim() + '\n})();'; // Newline before "}": a snippet can end with a // comment
       
       /* NOTE script_eval_cache DISABLED
       let key = null, keyhash = null;

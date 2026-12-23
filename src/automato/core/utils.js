@@ -23,7 +23,7 @@ function dict_merge(dct, merge_dct, join_lists_depth = 0) {
       dct[k] = dict_merge(k in dct ? dct[k] : null, merge_dct[k], join_lists_depth ? join_lists_depth - 1 : 0);
     return dct;
   }
-  if (isinstance(dct, 'list') && isinstance(merge_dct, 'list'))
+  if (isinstance(dct, 'list') && isinstance(merge_dct, 'list') && join_lists_depth)
     return dct.concat(merge_dct);
   return merge_dct;
 }
@@ -153,7 +153,7 @@ function b64_decompress_data(string) {
 }
 
 function round(v, decimals = 0) {
-  if (decimals < 0)
+  if (decimals < 0 || v === null) // A missing value is not 0
     return v;
   return Math.round(v * Math.pow(10, decimals)) / Math.pow(10, decimals);
 }
@@ -390,7 +390,7 @@ function strftime(sFormat, date = null) {
       return ((Math.pow(10, nPad) + nNum) + '').slice(1);
     };
   return sFormat.replace(/%[a-z]/gi, function(sMatch) {
-    return (({
+    let values = {
       '%a': aDays[nDay].slice(0,3),
       '%A': aDays[nDay],
       '%b': aMonths[nMonth].slice(0,3),
@@ -399,7 +399,7 @@ function strftime(sFormat, date = null) {
       '%C': Math.floor(nYear/100),
       '%d': zeroPad(nDate, 2),
       '%e': nDate,
-      '%F': date.toISOString().slice(0,10),
+      '%F': nYear + '-' + zeroPad(nMonth + 1, 2) + '-' + zeroPad(nDate, 2), // Local date (toISOString() is UTC)
       '%G': getThursday().getFullYear(),
       '%g': (getThursday().getFullYear() + '').slice(2),
       '%H': zeroPad(nHour, 2),
@@ -430,7 +430,8 @@ function strftime(sFormat, date = null) {
       '%Y': nYear,
       '%z': date.toTimeString().replace(/.+GMT([+-]\d+).+/, '$1'),
       '%Z': date.toTimeString().replace(/.+\((.+?)\)$/, '$1')
-    }[sMatch] || '') + '') || sMatch;
+    };
+    return sMatch in values ? values[sMatch] + '' : sMatch; // 0 is a valid value
   });
 }
 

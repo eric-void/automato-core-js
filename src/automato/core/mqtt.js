@@ -337,13 +337,18 @@ AutomatoMqtt = function(system) {
   }
   
   this.topicMatchesMQTT = function(pattern, topic) {
-    if (pattern == "#")
-      return true;
-    if (pattern.endsWith("/#"))
-      pattern = pattern.slice(0, -2) + "($|/.*$)";
-    else
-      pattern += "$";
-    return new RegExp("^" + pattern.replace(/\+/g, '[^/]+')).exec(topic) ? true : false;
+    // Same rules of the MQTT protocol (and of paho in python): "+" is a whole level (even empty), "#" the last levels. Every other character is literal
+    if (topic.startsWith('$') != pattern.startsWith('$'))
+      return false;
+    let p = pattern.split('/');
+    let t = topic.split('/');
+    for (let i = 0; i < p.length; i ++) {
+      if (p[i] == '#')
+        return true;
+      if (i >= t.length || (p[i] != '+' && p[i] != t[i]))
+        return false;
+    }
+    return p.length == t.length;
   }
 
   this._topicMatchesToList = function(m) {
@@ -383,8 +388,14 @@ AutomatoMqtt = function(system) {
   }
 
   this.publish = function(topic, payload, qos = 0, retain = false) {
-    if (typeof payload != "string" && payload != null)
+    if (typeof payload != "string" && payload != null) {
       payload = json_export(payload);
+      if (payload == null) {
+        // The error is already logged. An empty payload must not be published: with retain it would delete the message on the broker
+        console.error("message not published, invalid payload for {topic}".format({topic: topic}));
+        return;
+      }
+    }
     if (this.connected == 0) {
       if (this.settings['publish_before_connection_policy'] == 'connect') {
         console.debug("connecting broker and publishing {topic} (qos = {qos}, retain = {retain})".format({topic: topic, qos: qos, retain: retain}));

@@ -850,12 +850,12 @@ const JS_ONLY = {
   'mqtt': ['_onReconnect', '_skipEmptyWrites', 'cachePrint', '_mqtt_communication_thread_stop', '_mqtt_communication_push', '_mqtt_communication_notify', '_mqtt_communication_wait', '_mqtt_communication_yield'],
 };
 const PY_ONLY = {
-  'system': ['_on_mqtt_message_process', '_topic_rule_parse'], // python only: thread-local current message reset, topic rules parse cache (performance on slow nodes)
-  'mqtt': ['_magicCast', 'getLogger'],
+  'system': ['_on_mqtt_message_process', '_topic_rule_parse', '_topic_cache_payload_key'], // python only: thread-local current message reset, topic rules parse cache (performance on slow nodes)
+  'mqtt': ['_magicCast', 'getLogger', '_mqtt_communication_process', '_mqtt_communication_delay_update'],
 };
 const DIFFERENT_PARAMS = {
   'system': { 'entry_definition_add_default': 'default is a reserved word in js', 'entry_get': 'obsolete parameter "local" is ignored in python' },
-  'mqtt': { '_onConnect': 'callback of the library', '_onDisconnect': 'callback of the library', '_onMessage': 'callback of the library', 'get': 'default is a reserved word in js', 'getTime': 'default is a reserved word in js' },
+  'mqtt': { '_onConnect': 'callback of the library', '_onDisconnect': 'callback of the library', '_onMessage': 'callback of the library', '_mqtt_communication_thread': 'in python the thread is bound to its queue', 'get': 'default is a reserved word in js', 'getTime': 'default is a reserved word in js' },
 };
 
 function pyFunctions(source) {
@@ -928,6 +928,76 @@ test('version: MAJOR.MINOR is the same of the python core', () => {
   let m = fs.readFileSync(pyPath, 'utf8').match(/^VERSION\s*=\s*'([^']+)'/m);
   assert.ok(m, 'VERSION not found in version.py');
   same(automato_core_api_level(m[1]), automato_core_api_level());
+});
+
+test('an error in a listener or in a handler does not stop the others', () => {
+  let { system, receive } = bootSystem({ 'dev@lab': { 'publish': { 'dev/s': { 'events': { 'st': 'js:({ value: payload })' } } } }, 'l@lab': {} });
+  let seen = [];
+  let ref = system.entry_get('l@lab');
+  system.on_event('dev@lab.st', () => { throw new Error('x'); }, ref);
+  system.on_event('dev@lab.st', () => { seen.push('listener'); }, ref);
+  system.on_message(() => { throw new Error('x'); });
+  system.on_message(() => { seen.push('message'); });
+  receive('dev/s', 'on');
+  same(seen, ['listener', 'message']);
+});
+
+test('topic cache: a search without payload does not change the result of the ones with it', () => {
+  let { system } = bootSystem({ 'dev@lab': { 'publish': { 'd/s[on]': { 'description': 'on' }, 'd/s[js:payload == "off"]': { 'description': 'off' } } } });
+  assert.strictEqual(system.topic_published_definition('d/s')['description'], 'on');
+  assert.strictEqual(system.topic_published_definition('d/s', 'off')['description'], 'off');
+  assert.strictEqual(system.topic_published_definition('d/s', 'on')['description'], 'on');
+  assert.strictEqual(system.topic_published_definition('d/s', 'other'), null);
+});
+
+test('entry_event_get returns the most recent event, also with stored ones', () => {
+  let { system } = bootSystem({ 'dev@lab': { 'events': { 'st:keys': ['port'] }, 'publish': { 'dev/s': { 'events': { 'st': 'js:({})' } } } } });
+  let ev = (port, time) => ({ 'name': 'st', 'time': time, 'params': { 'port': port }, 'changed_params': {}, 'keys': { 'port': port } });
+  system.events_import({ 'dev@lab': { 'st': { 'a': ev('a', -1700000000), 'b': ev('b', -1700000500), 'c': ev('c', -1) } } });
+  assert.strictEqual(system.event_get('dev@lab.st')['port'], 'b');
+  system.events_import({ 'dev@lab': { 'st': { 'd': ev('d', 0) } } });
+  assert.strictEqual(system.event_get('dev@lab.st')['port'], 'd');
+  system.events_import({ 'dev@lab': { 'st': { 'e': ev('e', 1600000000) } } });
+  assert.strictEqual(system.event_get('dev@lab.st')['port'], 'e');
+});
+
+test('grouped events are removed with their entry', () => {
+  let { system } = bootSystem({ 'dev@lab': { 'publish': { 'dev/s': { 'events': { 'st': 'js:({ value: payload })', 'st:group': 5 } } } } });
+  assert.ok('dev@lab.st' in system.events_groups);
+  system.entry_unload('dev@lab');
+  same(system.events_groups, {});
+});
+
+test('a response subscription ends when all the responses are received: its id can be used again', () => {
+  let { system, receive } = bootSystem({ 'dev@lab': { 'publish': { 'dev/s': {} }, 'subscribe': { 'dev/set': { 'response': ['dev/s'] } } } });
+  let e = system.entry_get('dev@lab');
+  let sub = () => system.subscribe_response(e, new system.Message(system, 'dev/set', '1'), () => {}, null, 'x');
+  assert.strictEqual(sub(), true);
+  assert.strictEqual(sub(), false);
+  receive('dev/s', '1');
+  system._subscription_timer_step();
+  assert.strictEqual(sub(), true);
+});
+
+test('dict_merge joins lists only if requested, like python', () => {
+  same(dict_merge({ a: [1, 2] }, { a: [3] }), { a: [3] });
+  same(dict_merge({ a: [1, 2], b: { c: [1] } }, { a: [3], b: { c: [2] } }, 2), { a: [1, 2, 3], b: { c: [2] } });
+  same(dict_merge({ a: { b: [1] } }, { a: { b: [2] } }, -1), { a: { b: [1, 2] } });
+});
+
+test('strftime uses the local date, and 0 is a valid value', () => {
+  same(strftime('%F %k %w', new Date(2026, 0, 4, 0, 30)), '2026-01-04 0 0');
+  same(strftime('%F', new Date(2026, 0, 4, 23, 30)), '2026-01-04');
+  same(round(null, 1), null);
+  same(round(1.25, 1), 1.3);
+});
+
+test('topicMatchesMQTT follows the rules of the protocol', () => {
+  let { system } = bootSystem({});
+  let mqtt = system.broker();
+  for (let [pattern, topic, res] of [['#', 'a/b', true], ['a/#', 'a', true], ['a/#', 'ab', false], ['a/+/c', 'a/b/c', true], ['a/+/c', 'a//c', true], ['a/+', 'a/b/c', false],
+      ['a.b', 'axb', false], ['a(b', 'a(b', true], ['#', '$SYS/x', false], ['$SYS/#', '$SYS/x', true]])
+    assert.strictEqual(mqtt.topicMatchesMQTT(pattern, topic), res, pattern + ' ' + topic);
 });
 
 //

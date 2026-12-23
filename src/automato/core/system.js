@@ -541,6 +541,9 @@ AutomatoSystem = function(caller_context) {
           
         this.remove_event_listener_by_reference_entry(entry_id);
         this._entry_remove_from_index(this.all_entries[entry_id]);
+        for (let egkey of Object.keys(this.events_groups))
+          if (egkey.startsWith(entry_id + '.'))
+            delete this.events_groups[egkey];
         
         delete this.all_entries[entry_id];
         delete this.all_entries_signatures[entry_id];
@@ -890,7 +893,8 @@ AutomatoSystem = function(caller_context) {
         }
       }
       if (result['topic_matches'] && result['topic_matches'].length) {
-        result['use_payload'] = false;
+        // With no payload the filter is not evaluated, but the result still depends on it (topic_cache_find must not use it for messages with a payload)
+        result['use_payload'] = payload == null && (m['payload_simple_filter'] || m['payload_regex_filter'] || m['js_filter']) ? true : false;
         result['matched'] = true;
         if (payload != null) {
           if (m['payload_simple_filter']) {
@@ -1462,7 +1466,11 @@ AutomatoSystem = function(caller_context) {
     _s = this._stats_start();
     if (this.handler_on_message)
       for (let h of this.handler_on_message.values())
-        h(m.copy());
+        try {
+          h(m.copy());
+        } catch (e) {
+          console.error("SYSTEM> Error in message handler, for topic {topic}".format({topic: topic}), e);
+        }
     this._stats_end('on_mqtt_message.handlers', _s);
     this._stats_end('on_mqtt_message(' + topic + ').handlers', _s);
   }
@@ -1618,15 +1626,24 @@ AutomatoSystem = function(caller_context) {
           for (let [listener, condition, reference_entry_id] of this.events_listeners[eventname][entry_ref])
             if (listener) {
               let _s = this._stats_start();
-              if (condition == null || this._entry_event_params_match_condition(eventdata, condition))
-                //console.debug("_entry_event_invoke_listeners_GO")
-                listener(entry, eventname, deepcopy(eventdata), caller, published_message);
+              try {
+                if (condition == null || this._entry_event_params_match_condition(eventdata, condition))
+                  //console.debug("_entry_event_invoke_listeners_GO")
+                  listener(entry, eventname, deepcopy(eventdata), caller, published_message);
+              } catch (e) {
+                // An error in a listener must not stop the others
+                console.error("SYSTEM> Error in listener of event {entry}.{eventname}, registered by {reference}".format({entry: entry.id, eventname: eventname, reference: reference_entry_id}), e);
+              }
               this._stats_end('event_listener(' + listener + '|' + condition + ')', _s);
             }
     
     if (this.handler_on_all_events)
       for (let h of this.handler_on_all_events.values())
-        h(entry, eventname, deepcopy(eventdata), caller, published_message);
+        try {
+          h(entry, eventname, deepcopy(eventdata), caller, published_message);
+        } catch (e) {
+          console.error("SYSTEM> Error in handler of all events, for event {entry}.{eventname}".format({entry: entry.id, eventname: eventname}), e);
+        }
   }
 
   this._entry_event_params_match_condition = function(eventdata, condition) {
@@ -1770,12 +1787,16 @@ AutomatoSystem = function(caller_context) {
             l['count'] = l['count'] + 1;
             let final = !x['listeners'].some(function(m) { return m['count'] == 0 && m['max_count'] > 0; });
             if (x['callback'])
-              x['callback'](x['entry'], x['id'], message, final, x['message']);
+              try {
+                x['callback'](x['entry'], x['id'], message, final, x['message']);
+              } catch (e) {
+                console.error("SYSTEM> Error in response callback for entry #{id}".format({id: x['entry'] ? x['entry'].id : '?'}), e);
+              }
             x['called'] = true
           }
         }
     for (let x of this.subscribed_response.values())
-      if (x['listeners'].some(function(l) { return l['expiry'] + delay <= now || l['count'] <= 0; }))
+      if (x['listeners'].some(function(l) { return l['expiry'] + delay <= now || (l['count'] > 0 && l['count'] >= l['max_count']); }))
         x['listeners'] = x['listeners'].filter(function(l) { return l['expiry'] + delay > now && (l['count'] == 0 || l['count'] < l['max_count']); });
   }
 
@@ -1827,10 +1848,9 @@ AutomatoSystem = function(caller_context) {
   }
 
   this.events_groups_push = function(egkey, entry, data, event_keys, keys_index) {
+    let eventdata = null;
     if (keys_index in this.events_groups[egkey]['data'] && data['time'] - this.events_groups[egkey]['data'][keys_index]['time'] >= this.events_groups[egkey]['group_time']) {
-      let eventdata = this._entry_event_publish_internal(entry, data['name'], this.events_groups[egkey]['data'][keys_index]['data']['params'], this.events_groups[egkey]['data'][keys_index]['data']['time'], this.events_groups[egkey]['data'][keys_index]['data'], event_keys, keys_index)
-      if (eventdata)
-        this._entry_event_invoke_listeners(entry, eventdata, 'group', null);
+      eventdata = this._entry_event_publish_internal(entry, data['name'], this.events_groups[egkey]['data'][keys_index]['data']['params'], this.events_groups[egkey]['data'][keys_index]['data']['time'], this.events_groups[egkey]['data'][keys_index]['data'], event_keys, keys_index)
       delete this.events_groups[egkey]['data'][keys_index];
     }
     if (!(keys_index in this.events_groups[egkey]['data']))
@@ -1841,6 +1861,9 @@ AutomatoSystem = function(caller_context) {
     else
       for (let k in data['params'])
         this.events_groups[egkey]['data'][keys_index]['data']['params'][k] = data['params'][k];
+    // Listeners are invoked at the end: they could generate other grouped events
+    if (eventdata)
+      this._entry_event_invoke_listeners(entry, eventdata, 'group', null);
   }
 
   this.events_groups_check = function(now = null) {
@@ -1851,6 +1874,7 @@ AutomatoSystem = function(caller_context) {
       else
         now = this.time();
     }
+    let todo = [];
     for (let egkey in this.events_groups) {
       let to_delete = [];
       for (let keys_index in this.events_groups[egkey]['data']) {
@@ -1863,7 +1887,7 @@ AutomatoSystem = function(caller_context) {
               let event_keys = this.entry_event_keys(entry, eventname);
               let eventdata = this._entry_event_publish_internal(entry, eventname, this.events_groups[egkey]['data'][keys_index]['data']['params'], this.events_groups[egkey]['data'][keys_index]['data']['time'], this.events_groups[egkey]['data'][keys_index]['data'], event_keys, this.entry_event_keys_index(this.events_groups[egkey]['data'][keys_index]['data']['keys']));
               if (eventdata)
-                this._entry_event_invoke_listeners(entry, eventdata, 'group', null);
+                todo.push([entry, eventdata]);
               to_delete.push(keys_index);
             }
           }
@@ -1872,6 +1896,9 @@ AutomatoSystem = function(caller_context) {
       for (let keys_index of to_delete)
         delete this.events_groups[egkey]['data'][keys_index];
     }
+    // Listeners are invoked at the end: they could generate other grouped events
+    for (let [entry, eventdata] of todo)
+      this._entry_event_invoke_listeners(entry, eventdata, 'group', null);
   }
 
 
@@ -2161,6 +2188,13 @@ AutomatoSystem = function(caller_context) {
     return this.event_get(eventref, /*timeout = */timeout, /*keys = */['_time'], /*temporary = */temporary);
   }
 
+  this._event_time_order = function(t) {
+    /*
+    To compare event times from the oldest to the most recent: init events (-1), stored events (-X, X is the original time), retained messages (0), received events (> 0)
+    */
+    return t == -1 ? -2e12 : (t < 0 ? -1e12 - t : t);
+  }
+
   this.entry_event_get = function(entry_or_id, eventname, condition = null, keys = null, timeout = null, temporary = false) {
     /*
     WARN: You can do an "entry_event_get" only of listened events (referenced in "on" or "events_listen" entry definitions)
@@ -2176,7 +2210,7 @@ AutomatoSystem = function(caller_context) {
         let t = this.entry_event_keys_index_is_temporary(keys_index);
         if ((t && temporary) || (!t && !temporary)) {
           let e = this.events_published[eventname][entry_id][keys_index];
-          if ((timeout == null || this.time() - e['time'] <= read_duration(timeout)) && (condition == null || this._entry_event_params_match_condition(e, condition)) && (!match || e['time'] > match['time']))
+          if ((timeout == null || this.time() - e['time'] <= read_duration(timeout)) && (condition == null || this._entry_event_params_match_condition(e, condition)) && (!match || this._event_time_order(e['time']) > this._event_time_order(match['time'])))
             match = e;
         }
       }
