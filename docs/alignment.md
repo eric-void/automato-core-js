@@ -39,7 +39,7 @@ automato-node-py/   (for the docker image)
 
 | Topic | Python | JavaScript |
 |---|---|---|
-| Expressions in definitions | Js2Py, ES5 only | Native `eval`, any syntax the browser supports. Write ES5 so both work |
+| Expressions in definitions | QuickJS, ES2023 | Native `eval`, any syntax the browser supports |
 | Concurrency | Threads, with locks | Single event loop; timers instead of threads |
 | Logging and locale | Python `logging`, gettext | Browser console; no translation |
 | `print` in expressions | stdout | `console.log` |
