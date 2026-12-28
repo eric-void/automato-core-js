@@ -605,6 +605,25 @@ test('notifications: the level of a matching notify_if wins over the notify_chan
   same(levels('alarm/next', ['armed', 'fired', 'fired', 'armed', 'armed']), ['debug', 'info', 'warn', 'warn', 'debug']);
 });
 
+test('notifications: type (problem, recovery, event), cancelled by a rule that sets only the level', () => {
+  let { system } = bootSystem({
+    'sensor@test': {
+      'notify_type': 'event', // Entry level, copied to the topic rules without their own level or type
+      'publish': {
+        'type/health': { 'type': 'object', 'notify': '{payload[state]}', 'notify_type': 'recovery',
+          'notify_if': { "js:payload['state'] == 'dead'": { 'notify_level': 'warn', 'notify_type': 'problem', 'notify_next_level': 'warn' } } },
+        'type/sensor': { 'type': 'object', 'notify': '{payload[state]}', 'notify_level': 'debug',
+          'notify_if': { "js:'vibration' in payload": { 'notify_level': 'warn', 'notify_type': 'event' }, "js:'tamper' in payload": { 'notify_level': 'critical' } } },
+        'type/entry': { 'type': 'object', 'notify': '{payload[state]}', 'notify_if': { "js:payload['state'] == 'x'": { 'notify_level': 'critical' } } },
+      },
+    },
+  });
+  let types = (topic, payloads) => payloads.map(p => new system.Message(system, topic, Object.assign({ 'state': 'x' }, p)).publishedMessages()[0]).map(pm => [pm.notificationLevelString(), pm.notificationType()]);
+  same(types('type/health', [{ 'state': 'alive' }, { 'state': 'dead' }, { 'state': 'alive' }]), [['info', 'recovery'], ['warn', 'problem'], ['warn', 'recovery']]);
+  same(types('type/sensor', [{}, { 'vibration': 1 }, { 'vibration': 1, 'tamper': 1 }, { 'tamper': 1 }]), [['debug', null], ['warn', 'event'], ['critical', null], ['critical', null]]);
+  same(types('type/entry', [{ 'state': 'y' }, {}]), [['info', 'event'], ['critical', null]]);
+});
+
 test('notifications ignore a "notify" that is not a string, and parse list contexts', () => {
   let { system } = bootSystem({
     'no@lab': { 'publish': { 'n/o': { 'type': 'object', 'notify': true } } },
@@ -861,7 +880,7 @@ const DIFFERENT_PARAMS = {
 function pyFunctions(source) {
   let res = {};
   for (let m of source.matchAll(/^( *)def ([a-zA-Z_0-9]+)\(([^)]*)\)/gm))
-    if (m[1].length <= 2 && m[2] != '__init__' && !(m[1].length == 2 && ['copy', 'events', 'publishedMessages', 'firstPublishedMessage', 'subscribedMessages', 'notificationString', 'notificationLevel', 'notificationLevelString', '_notificationBuild', '_refresh_definition_based_properties'].includes(m[2])))
+    if (m[1].length <= 2 && m[2] != '__init__' && !(m[1].length == 2 && ['copy', 'events', 'publishedMessages', 'firstPublishedMessage', 'subscribedMessages', 'notificationString', 'notificationLevel', 'notificationLevelString', 'notificationType', '_notificationBuild', '_refresh_definition_based_properties'].includes(m[2])))
       res[m[2]] = paramNames(m[3], 'self');
   return res;
 }

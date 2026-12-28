@@ -13,6 +13,9 @@ function AutomatoNotifications(system, scripting_js) {
     "critical": 90,
   };
 
+  // Known values of "notify_type" (what kind of news it is, regardless of how much it is important, that is the level). A notification can have no type
+  this.notifications_types = ["problem", "recovery", "event"];
+
   this.init = function() {
     this.notifications_last_topic_payloads = {};
     this.notifications_topic_next_level = {};
@@ -24,6 +27,12 @@ function AutomatoNotifications(system, scripting_js) {
   }
 
   this.entry_normalize = function(entry) {
+    // A rule with its own level doesn't inherit the type of the entry (@see notification_build). Must be done before notify_level is copied
+    if ('notify_type' in entry.definition)
+      for (let rules of [entry.definition['publish'], entry.definition['subscribe']])
+        for (let topic in rules)
+          if (!('notify_type' in rules[topic]) && !('notify_level' in rules[topic]))
+            rules[topic]['notify_type'] = entry.definition['notify_type'];
     for (let k of ['notify', 'notify_level', 'notify_handler', 'notify_change_level', 'notify_change_duration']) {
       if (k in entry.definition) {
         for (let topic in entry.definition['publish'])
@@ -41,6 +50,7 @@ function AutomatoNotifications(system, scripting_js) {
       'notification_string': null,
       'notification_level': null,
       'notification_slevel': null,
+      'notification_type': null,
     }
   }
   
@@ -52,11 +62,17 @@ function AutomatoNotifications(system, scripting_js) {
     let matches = published_message.matches;
     let set_notifications_topic_next_level = false;
     let defaults = {};
+    let skip = [];
     
     if ('notify_if' in ldef)
       for (let expr in ldef['notify_if']) {
         let v = scripting_js.script_eval(expr, {"topic": topic, "payload": payload, "matches": matches}, false, true);
         if (v) {
+          // A rule that sets the level without a type cancels the type set before it (by the definition, or by another notify_if): the type was about another level
+          if ('notify_level' in ldef['notify_if'][expr] && !('notify_type' in ldef['notify_if'][expr])) {
+            delete defaults['notify_type'];
+            skip = ['notify_type'];
+          }
           for (let k in ldef['notify_if'][expr])
             defaults[k] = ldef['notify_if'][expr][k];
           if ('notify_next_level' in ldef['notify_if'][expr])
@@ -65,8 +81,9 @@ function AutomatoNotifications(system, scripting_js) {
       }
     // A "notify_level" set by a matching notify_if wins over the "notify_change_level" of the definition (the more specific rule wins):
     // in that case notify_change_level / notify_change_duration are used only if the notify_if sets them too
-    let skip = 'notify_level' in defaults && !('notify_change_level' in defaults) ? ['notify_change_level', 'notify_change_duration'] : [];
-    for (let k of ['notify', 'notify_level', 'notify_handler', 'notify_change_level', 'notify_change_duration', 'payload'])
+    if ('notify_level' in defaults && !('notify_change_level' in defaults))
+      skip = skip.concat(['notify_change_level', 'notify_change_duration']);
+    for (let k of ['notify', 'notify_type', 'notify_level', 'notify_handler', 'notify_change_level', 'notify_change_duration', 'payload'])
       if (k in ldef && !(k in defaults) && !skip.includes(k))
         defaults[k] = ldef[k];
     
@@ -94,7 +111,8 @@ function AutomatoNotifications(system, scripting_js) {
     return {
       'notification_slevel': notify_level,
       'notification_level': this.notifications_levels[notify_level],
-      'notification_string': string ? string : null
+      'notification_string': string ? string : null,
+      'notification_type': 'notify_type' in defaults && defaults['notify_type'] ? defaults['notify_type'] : null
     };
   }
   

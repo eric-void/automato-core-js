@@ -1413,6 +1413,15 @@ AutomatoSystem = function(caller_context) {
         this._notificationBuild();
       return this._notification['notification_slevel'];
     }
+
+    /**
+     * @return "problem", "recovery", "event" (or another value of "notify_type"), null if the definition has no type
+     */
+    this.notificationType = function() {
+      if (this._notification == null)
+        this._notificationBuild();
+      return this._notification['notification_type'];
+    }
   }
 
   this.SubscribedMessage = function(system, message, entry, topic_rule, definition, matches, do_copy = false) {

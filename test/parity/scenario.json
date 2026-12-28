@@ -66,7 +66,8 @@
           "notify_level": "debug",
           "notify_if": {
             "js:payload['state'] == 'fired'": { "notify_level": "critical" },
-            "js:payload['state'] == 'pre_fire'": { "notify_next_level": "warn" }
+            "js:payload['state'] == 'pre_fire'": { "notify_next_level": "warn", "notify_type": "problem" },
+            "js:payload['state'] == 'disarmed'": { "notify_type": "recovery" }
           }
         }
       }

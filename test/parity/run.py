@@ -53,7 +53,7 @@ def run(scenario):
       continue
     if 'notifications' in step:
       pms = [system.Message(step['notifications'], p).firstPublishedMessage() for p in step['payloads']]
-      results.append([[pm.notificationString(), pm.notificationLevelString()] for pm in pms])
+      results.append([[pm.notificationString(), pm.notificationLevelString(), pm.notificationType()] for pm in pms])
       continue
     if 'entry_call' in step:
       ret = getattr(system, step['entry_call'])(system.entry_get(step['entry']), *step['args'])

@@ -45,7 +45,7 @@ function runJs(scenario) {
       continue;
     }
     if ('notifications' in step) {
-      results.push(step['payloads'].map(p => { let pm = new system.Message(system, step['notifications'], p).firstPublishedMessage(); return [pm.notificationString(), pm.notificationLevelString()]; }));
+      results.push(step['payloads'].map(p => { let pm = new system.Message(system, step['notifications'], p).firstPublishedMessage(); return [pm.notificationString(), pm.notificationLevelString(), pm.notificationType()]; }));
       continue;
     }
     let ret;
