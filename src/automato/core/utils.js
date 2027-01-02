@@ -128,7 +128,10 @@ function json_sorted_encode(data, recursive = false) {
   return JSON.stringify(sort_map(data, recursive));
 }
 
+// Copy of data with sorted keys. If recursive, also the objects nested in other objects and in arrays are sorted (the order of array items doesn't change)
 function sort_map(data, recursive = false) {
+  if (recursive && Array.isArray(data))
+    return data.map(x => sort_map(x, true));
   if (!is_dict(data))
     return data;
   let sorted = {};

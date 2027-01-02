@@ -1019,6 +1019,23 @@ test('topicMatchesMQTT follows the rules of the protocol', () => {
     assert.strictEqual(mqtt.topicMatchesMQTT(pattern, topic), res, pattern + ' ' + topic);
 });
 
+test('recursive sort reaches the objects in arrays: an entry with only a different order of keys is not reloaded', () => {
+  let { system } = bootSystem();
+  let a = { 'x': [{ 'b': 1, 'a': 2 }, [{ 'd': 3, 'c': 4 }]] };
+  let b = { 'x': [{ 'a': 2, 'b': 1 }, [{ 'c': 4, 'd': 3 }]] };
+  assert.strictEqual(json_sorted_encode(a, true), '{"x":[{"a":2,"b":1},[{"c":4,"d":3}]]}');
+  assert.strictEqual(data_signature(a), data_signature(b));
+  assert.deepStrictEqual(Object.keys(a['x'][0]), ['b', 'a']);
+  assert.notStrictEqual(data_signature({ 'x': [{ 'a': 1 }, { 'a': 2 }] }), data_signature({ 'x': [{ 'a': 2 }, { 'a': 1 }] }));
+  assert.strictEqual(json_sorted_encode(a), '{"x":[{"b":1,"a":2},[{"d":3,"c":4}]]}');
+
+  let unloaded = [];
+  system.on_entry_unload(function(entry) { unloaded.push(entry.id); });
+  system.entry_load({ 'list@lab': Object.assign({ 'type': 'item' }, a) }, false, false, false);
+  system.entry_load({ 'list@lab': Object.assign({ 'type': 'item' }, b) }, false, false, false);
+  same(unloaded, []);
+});
+
 //
 // Runner
 //
